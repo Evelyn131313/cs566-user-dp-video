@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6f808a"/>
+    </marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1764A0"/>
+    </marker>
+    <marker id="au" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#AD4B12"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Part 1: shared representation ===== -->
+  <text x="20" y="30" font-size="18" font-weight="700" fill="#182735">① Shared model (identical for Video-DP, User-DP and non-private)</text>
+
+  <g font-size="13" fill="#182735">
+    <!-- video -->
+    <rect x="20" y="52" width="120" height="84" rx="9" fill="#f5f7f8" stroke="#c3ccd1"/>
+    <text x="80" y="84" text-anchor="middle" font-weight="700">Video</text>
+    <text x="80" y="104" text-anchor="middle" fill="#4a5d6b">8 clips ×</text>
+    <text x="80" y="121" text-anchor="middle" fill="#4a5d6b">16 frames</text>
+
+    <!-- frozen encoder -->
+    <rect x="176" y="52" width="160" height="84" rx="9" fill="#e9eef1" stroke="#9fb0ba" stroke-dasharray="5 3"/>
+    <text x="256" y="80" text-anchor="middle" font-weight="700">VideoMAE</text>
+    <text x="256" y="99" text-anchor="middle" fill="#4a5d6b">Kinetics-pretrained</text>
+    <text x="256" y="117" text-anchor="middle" fill="#4a5d6b">🔒 frozen</text>
+
+    <!-- pool -->
+    <rect x="372" y="52" width="130" height="84" rx="9" fill="#f5f7f8" stroke="#c3ccd1"/>
+    <text x="437" y="84" text-anchor="middle" font-weight="700">Mean pool</text>
+    <text x="437" y="104" text-anchor="middle" fill="#4a5d6b">8 × 768-d</text>
+    <text x="437" y="121" text-anchor="middle" fill="#4a5d6b">→ 768-d</text>
+
+    <!-- PCA -->
+    <rect x="538" y="52" width="150" height="84" rx="9" fill="#e9eef1" stroke="#9fb0ba" stroke-dasharray="5 3"/>
+    <text x="613" y="80" text-anchor="middle" font-weight="700">PCA → 128-d</text>
+    <text x="613" y="99" text-anchor="middle" fill="#4a5d6b">+ L2 normalize</text>
+    <text x="613" y="117" text-anchor="middle" fill="#4a5d6b">fit on aux users</text>
+
+    <!-- linear head -->
+    <rect x="724" y="52" width="216" height="84" rx="9" fill="#182735"/>
+    <text x="832" y="80" text-anchor="middle" font-weight="700" fill="#fff">Linear head → 157 actions</text>
+    <text x="832" y="99" text-anchor="middle" fill="#dfe5e7">multi-label BCE</text>
+    <text x="832" y="117" text-anchor="middle" fill="#dfe5e7">20,253 trainable params</text>
+  </g>
+  <g stroke="#6f808a" stroke-width="1.6" marker-end="url(#a)">
+    <line x1="140" y1="94" x2="172" y2="94"/>
+    <line x1="336" y1="94" x2="368" y2="94"/>
+    <line x1="502" y1="94" x2="534" y2="94"/>
+    <line x1="688" y1="94" x2="720" y2="94"/>
+  </g>
+  <text x="20" y="162" font-size="12.5" fill="#4a5d6b">Dashed = fixed before private training. Only the linear head (solid) is trained, so its gradients are what DP-SGD clips and noises.</text>
+
+  <!-- ===== Part 2: privacy unit ===== -->
+  <text x="20" y="206" font-size="18" font-weight="700" fill="#182735">② One DP-SGD step: the only difference is the protected unit (example: k = 4)</text>
+
+  <!-- Video-DP row -->
+  <rect x="20" y="222" width="920" height="140" rx="12" fill="#1764A0" fill-opacity="0.05" stroke="#1764A0" stroke-width="1.6"/>
+  <text x="38" y="248" font-size="15" font-weight="700" fill="#1764A0">Video-DP</text>
+  <text x="38" y="268" font-size="12.5" fill="#4a5d6b">unit = one video</text>
+  <text x="38" y="285" font-size="12.5" fill="#4a5d6b">sample each video</text>
+  <text x="38" y="302" font-size="12.5" fill="#4a5d6b">w.p. q  (≈ 32 / step)</text>
+
+  <g font-size="12.5">
+    <!-- 4 per-video grads -->
+    <g fill="#ffffff" stroke="#1764A0" stroke-width="1.4">
+      <rect x="190" y="240" width="74" height="24" rx="5"/>
+      <rect x="190" y="270" width="74" height="24" rx="5"/>
+      <rect x="190" y="300" width="74" height="24" rx="5"/>
+      <rect x="190" y="330" width="74" height="24" rx="5"/>
+    </g>
+    <g fill="#182735" text-anchor="middle">
+      <text x="227" y="257">∇ video 1</text><text x="227" y="287">∇ video 2</text>
+      <text x="227" y="317">∇ video 3</text><text x="227" y="347">⋯</text>
+    </g>
+    <!-- clip each -->
+    <g fill="#1764A0" fill-opacity="0.14" stroke="#1764A0" stroke-width="1.4">
+      <rect x="300" y="240" width="96" height="24" rx="5"/>
+      <rect x="300" y="270" width="96" height="24" rx="5"/>
+      <rect x="300" y="300" width="96" height="24" rx="5"/>
+      <rect x="300" y="330" width="96" height="24" rx="5"/>
+    </g>
+    <g fill="#1764A0" text-anchor="middle" font-weight="600">
+      <text x="348" y="257">clip to C</text><text x="348" y="287">clip to C</text>
+      <text x="348" y="317">clip to C</text><text x="348" y="347">clip to C</text>
+    </g>
+    <g stroke="#1764A0" stroke-width="1.3" marker-end="url(#av)">
+      <line x1="264" y1="252" x2="297" y2="252"/><line x1="264" y1="282" x2="297" y2="282"/>
+      <line x1="264" y1="312" x2="297" y2="312"/><line x1="264" y1="342" x2="297" y2="342"/>
+      <path d="M396,252 C430,252 430,292 462,292" fill="none"/>
+      <path d="M396,282 L462,292" fill="none"/>
+      <path d="M396,312 L462,292" fill="none"/>
+      <path d="M396,342 C430,342 430,292 462,292" fill="none"/>
+    </g>
+  </g>
+
+  <!-- User-DP row -->
+  <rect x="20" y="378" width="920" height="140" rx="12" fill="#AD4B12" fill-opacity="0.05" stroke="#AD4B12" stroke-width="1.6"/>
+  <text x="38" y="404" font-size="15" font-weight="700" fill="#AD4B12">User-DP</text>
+  <text x="38" y="424" font-size="12.5" fill="#4a5d6b">unit = one user</text>
+  <text x="38" y="441" font-size="12.5" fill="#4a5d6b">sample each user</text>
+  <text x="38" y="458" font-size="12.5" fill="#4a5d6b">w.p. q  (≈ 8 / step)</text>
+
+  <g font-size="12.5">
+    <g fill="#ffffff" stroke="#AD4B12" stroke-width="1.4">
+      <rect x="190" y="396" width="74" height="24" rx="5"/>
+      <rect x="190" y="426" width="74" height="24" rx="5"/>
+      <rect x="190" y="456" width="74" height="24" rx="5"/>
+      <rect x="190" y="486" width="74" height="24" rx="5"/>
+    </g>
+    <g fill="#182735" text-anchor="middle">
+      <text x="227" y="413">∇ u, video 1</text><text x="227" y="443">∇ u, video 2</text>
+      <text x="227" y="473">∇ u, video 3</text><text x="227" y="503">∇ u, video 4</text>
+    </g>
+    <!-- average -->
+    <rect x="300" y="426" width="96" height="54" rx="6" fill="#ffffff" stroke="#AD4B12" stroke-width="1.4"/>
+    <text x="348" y="449" text-anchor="middle" fill="#182735" font-weight="600">average</text>
+    <text x="348" y="467" text-anchor="middle" fill="#4a5d6b" font-size="11.5">of u's k videos</text>
+    <g stroke="#AD4B12" stroke-width="1.3" marker-end="url(#au)" fill="none">
+      <path d="M264,408 C285,408 282,440 297,446"/>
+      <line x1="264" y1="438" x2="297" y2="448"/>
+      <line x1="264" y1="468" x2="297" y2="458"/>
+      <path d="M264,498 C285,498 282,466 297,460"/>
+    </g>
+    <!-- clip once -->
+    <rect x="300" y="490" width="0" height="0"/>
+  </g>
+  <rect x="424" y="436" width="104" height="34" rx="6" fill="#AD4B12" fill-opacity="0.14" stroke="#AD4B12" stroke-width="1.4"/>
+  <text x="476" y="458" text-anchor="middle" font-size="12.5" fill="#AD4B12" font-weight="700">clip ONCE to C</text>
+  <line x1="396" y1="453" x2="421" y2="453" stroke="#AD4B12" stroke-width="1.3" marker-end="url(#au)"/>
+
+  <!-- shared tail: sum + noise / qN -->
+  <g font-size="13">
+    <rect x="466" y="270" width="150" height="44" rx="7" fill="#ffffff" stroke="#1764A0" stroke-width="1.4"/>
+    <text x="541" y="289" text-anchor="middle" fill="#182735" font-weight="600">Σ + 𝒩(0, σ²C²I)</text>
+    <text x="541" y="306" text-anchor="middle" fill="#4a5d6b">÷ qN ≈ 32</text>
+
+    <rect x="566" y="431" width="150" height="44" rx="7" fill="#ffffff" stroke="#AD4B12" stroke-width="1.4"/>
+    <text x="641" y="450" text-anchor="middle" fill="#182735" font-weight="600">Σ + 𝒩(0, σ²C²I)</text>
+    <text x="641" y="467" text-anchor="middle" fill="#4a5d6b">÷ qN ≈ 8</text>
+  </g>
+  <line x1="528" y1="453" x2="563" y2="453" stroke="#AD4B12" stroke-width="1.3" marker-end="url(#au)"/>
+
+  <!-- notes -->
+  <g font-size="12.5" fill="#182735">
+    <text x="640" y="262" font-weight="700" fill="#1764A0">Sensitivity = C per video</text>
+    <text x="640" y="281">≈ 32 noisy units averaged per step</text>
+    <text x="640" y="300" fill="#4a5d6b">each extra video = one more</text>
+    <text x="640" y="317" fill="#4a5d6b">independently sampled unit</text>
+
+    <text x="736" y="418" font-weight="700" fill="#AD4B12">Sensitivity = C per user</text>
+    <text x="736" y="437">≈ 8 noisy units per step</text>
+    <text x="736" y="456" fill="#4a5d6b">→ per-coordinate noise on</text>
+    <text x="736" y="473" fill="#4a5d6b">the mean update is 4× larger</text>
+    <text x="736" y="492" fill="#4a5d6b">(same σ, steps; ~32 videos/step)</text>
+  </g>
+
+  <text x="20" y="546" font-size="12.5" fill="#4a5d6b">At k = 1 both rows are the same algorithm; we verified the trained parameters match exactly. σ is calibrated per unit with an RDP accountant (δ = 10⁻⁵).</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpmNTRjYmQ1MC04OTM5LTQxY2MtOWY2Mi0yYmUxNmE0NGYxMmMAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaIVq2P1+Xc88ZnreYh9L8TMAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxNjdhYjkxOC01ZDJkLTRiOGYtOTBlMi0wNTdjMTE1ZTJhMTRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo02OFiYZCGM2OER8EXK6+CAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggMy/INbEI+L6m+XGL8py4Q70ZIKvzNMyJYEcAdMFklxikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaKxApUbXdTeIcmr1/tLDloUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIMk/WjdzUhStnWaamRSmLcugplt2IApwPGunKX0WpW6pZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSUqZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmY1NGNiZDUwLTg5MzktNDFjYy05ZjYyLTJiZTE2YTQ0ZjEyYy9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmZiYjAwMGViLTljNjMtNGU1OS1hMmE0LTM0N2ZhMjE3YTUyYXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAzL8g1sQj4vqb5cYvynLhDvRkgq/M0zIlgRwB0wWSXGKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggdXHzuzKnmWEBB/ZYiBu5zRmCIdzOXDjwXM/MednCXhqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggX7+fRrkzkxm9v2bW+z/lmMK2ZoWtgSjsbSOeiGGoE590Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQPwbBUmUMfTd657MWFmsuV8gQSfyx9YT2hUiEKU6tIz+fOwv5FNPKx50wlWaCvRpRWAuqdNkGwru+dwAi0OpkO0=</c2pa:manifest></metadata></svg>

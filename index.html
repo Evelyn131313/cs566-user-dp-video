@@ -115,6 +115,10 @@
   the same face, the same room and the same habits. If what we care about is <em>that person</em>, then the privacy guarantee
   should bound the influence of all eight recordings together, not each one separately.
 </p>
+<figure>
+  <img src="figures/user_videos_schematic.svg" alt="Schematic: one user contributes four videos; Video-DP protects one video, User-DP protects all of the user's videos">
+  <figcaption><strong>The protected unit.</strong> Video-DP bounds the influence of a single recording; User-DP bounds the influence of everything one person contributed. Schematic, not actual Charades frames.</figcaption>
+</figure>
 <p>
   This happens all the time in practice. Users upload many clips to a platform, home cameras record a household repeatedly,
   and clinical studies film patients across multiple visits. Most work on differentially private (DP) video recognition treats
@@ -161,6 +165,10 @@
   privacy unit. Video-level and user-level DP therefore share exactly the same representation, classifier, loss, optimizer,
   sampling rate, number of steps and noise multiplier. The <strong>only</strong> difference is what counts as one protected contribution.
 </p>
+<figure>
+  <img src="figures/pipeline.svg" alt="Pipeline: frozen VideoMAE, mean pooling, PCA to 128 dimensions, linear head; Video-DP clips each video gradient while User-DP averages a user's gradients and clips once">
+  <figcaption><strong>Pipeline.</strong> ① Both private methods and the non-private reference share one frozen-feature model; only the linear head is trained. ② In each DP-SGD step, Video-DP clips every sampled video's gradient, while User-DP averages each sampled user's gradients and clips once.</figcaption>
+</figure>
 
 <h3>DP-SGD with a configurable privacy unit</h3>
 <p>
