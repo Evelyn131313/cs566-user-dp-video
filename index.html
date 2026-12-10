@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User-Level Differential Privacy for Video Recognition · CS 566</title>
+<meta name="description" content="CS 566 course project (UW–Madison, Fall 2026): how much video-recognition utility is lost when differential privacy protects a whole user instead of a single video.">
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+  :root {
+    --ink: #182735; --muted: #4a5d6b; --line: #dfe5e7; --bg: #ffffff; --soft: #f5f7f8;
+    --video: #1764A0; --user: #AD4B12; --accent: #1764A0; --todo: #fff3cd;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 0 22px 80px; }
+  header.hero { text-align: center; padding: 56px 22px 30px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  header.hero h1 { font-size: 2.15rem; line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.01em; }
+  header.hero .sub { color: var(--muted); margin: 0 0 14px; }
+  header.hero .authors { font-size: 1.1rem; margin: 0 0 4px; }
+  header.hero .affil { color: var(--muted); font-size: .95rem; margin: 0 0 22px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn {
+    display: inline-block; padding: 8px 16px; border-radius: 999px; background: var(--ink); color: #fff;
+    text-decoration: none; font-size: .93rem; font-weight: 600;
+  }
+  .btn:hover { background: var(--accent); }
+  .btn.todo { background: #b58900; }
+  nav.toc { margin: 28px 0 6px; padding: 14px 18px; background: var(--soft); border-radius: 10px; font-size: .93rem; }
+  nav.toc a { color: var(--ink); text-decoration: none; margin-right: 14px; white-space: nowrap; line-height: 2; }
+  nav.toc a:hover { color: var(--accent); }
+  h2 { font-size: 1.55rem; margin: 54px 0 12px; padding-top: 6px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.18rem; margin: 30px 0 8px; }
+  a { color: var(--accent); }
+  p { margin: 0 0 14px; }
+  .tldr { background: #eef5fb; border-left: 4px solid var(--video); padding: 14px 18px; border-radius: 6px; margin: 24px 0; }
+  .tldr ul { margin: 6px 0 0; padding-left: 20px; }
+  .note { color: var(--muted); font-size: .92rem; }
+  .callout { background: var(--soft); border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: .95rem; }
+  .todo-box { background: var(--todo); border: 1px dashed #b58900; border-radius: 8px; padding: 10px 14px; margin: 14px 0; font-size: .93rem; }
+  figure { margin: 22px 0; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+  figure.narrow img { max-width: 560px; display: block; margin: 0 auto; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: .92rem; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; border-bottom: 1.5px solid #9aa8ae; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+  .v { color: var(--video); font-weight: 600; }
+  .u { color: var(--user); font-weight: 600; }
+  ol.refs li { margin-bottom: 8px; font-size: .93rem; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 30px 0; border-top: 1px solid var(--line); }
+  @media (max-width: 600px) { header.hero h1 { font-size: 1.6rem; } body { font-size: 16px; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>User-Level Differential Privacy<br>for Video Recognition</h1>
+  <p class="sub">From protecting one video to protecting one contributor</p>
+  <p class="authors">Evelyn Liu &nbsp;·&nbsp; Peiyuan Zhang</p>
+  <p class="affil">CS 566 Course Project · University of Wisconsin–Madison · Fall 2026</p>
+  <div class="buttons">
+    <a class="btn" href="docs/proposal.pdf">Proposal</a>
+    <a class="btn" href="docs/midterm_report.pdf">Midterm Report</a>
+    <!-- TODO: replace href with the final presentation link (Google Slides / PDF in docs/) -->
+    <a class="btn todo" href="#materials">Final Slides (TODO)</a>
+    <!-- TODO: replace href with the GitHub repository URL -->
+    <a class="btn todo" href="#materials">Code (TODO)</a>
+    <a class="btn" href="code/Charades_Slide_Figures.ipynb">Figure Notebook</a>
+  </div>
+</header>
+
+<main>
+
+<nav class="toc">
+  <a href="#motivation">Motivation</a>
+  <a href="#background">Background</a>
+  <a href="#method">Approach</a>
+  <a href="#setup">Implementation</a>
+  <a href="#calibration">Validation</a>
+  <a href="#results">Results</a>
+  <a href="#variants">User-Level Variants</a>
+  <a href="#problems">Problems Encountered</a>
+  <a href="#discussion">Discussion</a>
+  <a href="#materials">Materials &amp; Code</a>
+  <a href="#refs">References</a>
+</nav>
+
+<div class="tldr">
+  <strong>TL;DR.</strong> Existing private video-recognition methods protect <em>one video</em> at a time. When a person contributes
+  several recordings, that guarantee degrades to roughly \(k\varepsilon\) for that person. We measure the utility cost of
+  instead protecting a user's <em>entire</em> contribution (user-level DP) on Charades, holding everything else fixed.
+  <ul>
+    <li>With one video per user, the two methods are identical (verified bit-for-bit). As each user contributes more videos, the methods separate.</li>
+    <li>From \(k=1\) to \(k=8\) videos per user at \(\varepsilon=32\), test mAP rises by <span class="v">+0.0325</span> for Video-DP and <span class="u">+0.0097</span> for User-DP. User-level training still benefits from extra videos, capturing about 30% of the video-level gain.</li>
+    <li>In all 36 seed-matched pairs with \(k&gt;1\), Video-DP scored higher than User-DP. That is the price of the strictly stronger guarantee.</li>
+    <li>Adding more users improves both methods, but within the range we tested the gap widens rather than closes.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="motivation">Motivation</h2>
+<p>
+  Imagine one person uploads eight home recordings. Removing any single recording still leaves seven others that may show
+  the same face, the same room and the same habits. If what we care about is <em>that person</em>, then the privacy guarantee
+  should bound the influence of all eight recordings together, not each one separately.
+</p>
+<p>
+  This happens all the time in practice. Users upload many clips to a platform, home cameras record a household repeatedly,
+  and clinical studies film patients across multiple visits. Most work on differentially private (DP) video recognition treats
+  one video as the protected unit [3]. By the group-privacy property of DP, a video-level guarantee of \(\varepsilon\) only
+  implies roughly \(k\varepsilon\) for a user who contributed \(k\) videos.
+</p>
+<p>
+  User-level DP fixes this by bounding each user's combined contribution. It was introduced for language models [4], has been
+  analyzed theoretically [1, 2], and has been applied to image embeddings [6]. Its utility cost for <strong>video recognition</strong>,
+  where one person contributes several <em>distinct</em> recordings, had not been measured. That is our main question:
+</p>
+<div class="callout">
+  <strong>How much recognition utility is lost when the protected unit changes from one video to one user's full collection
+  of videos, and how does this depend on how many videos each user contributes?</strong>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="background">Background: what DP protects</h2>
+<p>
+  A randomized training algorithm \(M\) is \((\varepsilon,\delta)\)-differentially private if, for any two neighboring datasets
+  \(D, D'\) that differ in one <em>protected unit</em> and any set of outputs \(S\),
+</p>
+\[
+  \Pr[M(D)\in S] \;\le\; e^{\varepsilon}\,\Pr[M(D')\in S] + \delta .
+\]
+<p>
+  The definition of "neighboring" is what changes between the two settings:
+</p>
+<ul>
+  <li><span class="v">Video-DP</span>: \(D\) and \(D'\) differ by <strong>one recording</strong>.</li>
+  <li><span class="u">User-DP</span>: \(D\) and \(D'\) differ by <strong>all recordings of one user</strong>. Whenever \(k&gt;1\), this is a strictly stronger guarantee.</li>
+</ul>
+<p>
+  <strong>Closest related work.</strong> Luo et al. [3] aggregate multiple <em>clips</em> of the same video while protecting the whole video.
+  Clips are correlated views of a single recording. Our setting is harder: a user's videos are separate recordings that share only
+  the person's identity. Xu et al. [6] study user-level DP for image embeddings. We bring the standard user-level training
+  paradigm to multi-video contributors in video recognition and measure what it costs.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="method">Approach</h2>
+<p>
+  We deliberately do <em>not</em> aim to maximize absolute recognition accuracy. Our goal is to isolate the effect of the
+  privacy unit. Video-level and user-level DP therefore share exactly the same representation, classifier, loss, optimizer,
+  sampling rate, number of steps and noise multiplier. The <strong>only</strong> difference is what counts as one protected contribution.
+</p>
+
+<h3>DP-SGD with a configurable privacy unit</h3>
+<p>
+  Let \(N\) be the number of protected units (videos for Video-DP, users for User-DP). At each step, every unit is included
+  independently with probability \(q\) (Poisson sampling). Each sampled unit \(i\) produces one contribution \(g_i\):
+</p>
+<ul>
+  <li><span class="v">Video-DP</span>: unit = video \(v\), and \(g_i = \nabla_\theta \ell(\theta_t; x_v, y_v)\).</li>
+  <li><span class="u">User-DP</span>: unit = user \(u\) with videos \(V_u\). The user's per-video gradients are averaged into one contribution, \(g_i = \frac{1}{|V_u|}\sum_{v\in V_u}\nabla_\theta \ell(\theta_t; x_v, y_v)\).</li>
+</ul>
+<p>Each contribution is clipped once, and Gaussian noise is added to the sum:</p>
+\[
+  \theta_{t+1} = \theta_t - \frac{\eta}{qN}\Big(\sum_{i\in B_t}\mathrm{clip}_C(g_i) + \mathcal{N}(0,\sigma^2 C^2 I)\Big),
+  \qquad \mathrm{clip}_C(g) = g\cdot\min\!\Big(1,\frac{C}{\lVert g\rVert_2}\Big).
+\]
+<p>
+  Because each unit contributes at most one clipped term, adding or removing one unit changes the sum by at most \(C\).
+  The noise multiplier \(\sigma\) is calibrated to the target \((\varepsilon,\delta)\) with a Rényi-DP (RDP) accountant, using \(\delta = 10^{-5}\).
+</p>
+<div class="callout">
+  <strong>Why the curves separate.</strong> At \(k=4\), Video-DP samples about 32 recordings per step and clips each one.
+  User-DP samples about 8 users per step, which is also about 32 recordings, but clips each user's averaged gradient once.
+  Both add noise of the same scale to the gradient sum and then divide by their expected number of units (32 vs. 8). As a result,
+  the per-coordinate noise on the averaged update is <strong>4× larger</strong> for User-DP. An extra video gives Video-DP another
+  independently sampled unit, while it only gives User-DP a better estimate of the same user's update.
+</div>
+
+<!-- ============================================================ -->
+<h2 id="setup">Implementation</h2>
+
+<h3>Data and user-disjoint split</h3>
+<p>
+  <a href="https://prior.allenai.org/projects/charades">Charades</a> [5] contains 9,848 indoor videos recorded by 267 subjects,
+  with 157 multi-label action classes. Every video carries a subject ID, which gives a natural user → videos grouping.
+  We split <strong>by subject</strong>, so no person appears in both training and evaluation:
+</p>
+<ul>
+  <li>~70% of users form the candidate training pool, ~15% form an auxiliary set, and ~15% are held out for test.</li>
+  <li>The auxiliary set is split again into <code>aux_fit</code> (fitting PCA / auxiliary models) and <code>aux_eval</code> (choosing settings).</li>
+  <li>The main experiments use a fixed cohort of <strong>88 users</strong> who each have at least 8 usable videos. For each \(k\), we take the first \(k\) videos of every user in a fixed order, so the cohorts are nested.</li>
+</ul>
+
+<h3>Representation and classifier</h3>
+<p>
+  For each video we sample 8 temporal clips of 16 frames, encode them with a <strong>frozen</strong> Kinetics-pretrained VideoMAE,
+  and average the eight 768-d features. PCA (fit on auxiliary data) reduces this to 128 dimensions, followed by L2 normalization.
+  A single linear layer predicts the 157 actions with multi-label binary cross-entropy, which gives
+  \(157\times(128+1) = 20{,}253\) trainable parameters. Keeping the model small matters under DP-SGD, because the total noise
+  norm grows with the number of parameters.
+</p>
+
+<h3>Main configuration</h3>
+<div class="table-wrap">
+<table>
+  <tr><th>Component</th><th>Setting</th></tr>
+  <tr><td>Non-private reference</td><td>Same training videos, full-batch SGD, LR = 300, 100 epochs</td></tr>
+  <tr><td>Video-DP / User-DP</td><td>LR = 100, clipping \(C = 0.01\), 10 expected epochs, no momentum</td></tr>
+  <tr><td>Privacy accounting</td><td>\(\delta = 10^{-5}\), RDP accountant, noise calibrated per target \(\varepsilon\) and per unit</td></tr>
+  <tr><td>Repetitions</td><td>3 training seeds per setting</td></tr>
+  <tr><td>Metric</td><td>mAP (macro-averaged AP over evaluable classes) on held-out users. The test set has 1,480 videos, and all 157 classes are evaluable.</td></tr>
+</table>
+</div>
+<p class="note">
+  For a given \(k\) and \(\varepsilon\), the two private models use the same sampling probability, number of steps and noise
+  multiplier. Each \(\varepsilon\) is accounted for a single training run with respect to its own protected unit.
+</p>
+
+<div class="todo-box">
+  <strong>TODO (code):</strong> link the training code here. It should cover feature extraction, the user-disjoint split, the DP-SGD
+  backend with both privacy units, the accountant and the run configs, with a short "how to reproduce" (environment + commands).
+</div>
+
+<!-- ============================================================ -->
+<h2 id="calibration">Validation and calibration</h2>
+
+<h3>Choosing the representation dimension</h3>
+<figure class="narrow">
+  <img src="figures/pca_sweep.png" alt="Non-private mAP of the linear probe versus PCA dimension">
+  <figcaption>Non-private linear-probe mAP vs. PCA dimension \(d\) (from the midterm report). Performance saturates around \(d=128\), while the parameter count keeps doubling.</figcaption>
+</figure>
+<p>
+  Going from \(d=128\) to \(d=256\) improves non-private validation mAP by only about 0.001 (0.1634 vs. 0.1644 in the final sweep),
+  but it doubles the classifier from 20,253 to 40,349 parameters. Since DP noise grows with dimension, we use \(d=128\) throughout.
+</p>
+
+<h3>Sanity checks</h3>
+<ul>
+  <li><strong>Equivalence at \(k=1\).</strong> When each user contributes exactly one video, the two algorithms are the same. With identical initialization, sampling and noise, the trained parameters match exactly (\(\max_j|\theta^{\text{video}}_j-\theta^{\text{user}}_j| = 0\)). This confirms the user-aggregation path is correct.</li>
+  <li><strong>Untrained reference.</strong> Random multi-label predictions do <em>not</em> give \(1/157\), because chance AP depends on label frequency. As the reference, we use the mean test mAP of five randomly initialized, untrained linear heads: <strong>0.0472</strong>.</li>
+  <li><strong>Zero-noise control.</strong> Our first private runs were close to chance. Turning off the Gaussian noise while keeping the same sampler, aggregation, clipping and optimizer made the model learn clearly. This showed that the backend was correct and that the difficulty was optimizing under noise (see <a href="#problems">Problems</a>).</li>
+</ul>
+
+<h3>Clipping threshold</h3>
+<p>
+  Among the learning rate, number of epochs, batch size, momentum and clipping threshold \(C\), the choice of \(C\) mattered by far the most.
+  Comparing thresholds with \(\eta C\) held roughly fixed (\(\varepsilon=8\), midterm configuration), tighter clipping was consistently better,
+  even though at \(C=0.01\) every contribution gets clipped:
+</p>
+<div class="table-wrap">
+<table>
+  <tr><th class="num">\(C\)</th><th class="num">\(\eta\)</th><th class="num">Video-DP mAP</th><th class="num">User-DP mAP</th><th class="num">Clipped (video)</th><th class="num">Clipped (user)</th></tr>
+  <tr><td class="num">0.01</td><td class="num">10.00</td><td class="num">0.0731</td><td class="num">0.0630</td><td class="num">1.000</td><td class="num">1.000</td></tr>
+  <tr><td class="num">0.02</td><td class="num">5.00</td><td class="num">0.0631</td><td class="num">0.0576</td><td class="num">1.000</td><td class="num">0.994</td></tr>
+  <tr><td class="num">0.03</td><td class="num">3.33</td><td class="num">0.0599</td><td class="num">0.0561</td><td class="num">1.000</td><td class="num">0.639</td></tr>
+  <tr><td class="num">0.04</td><td class="num">2.50</td><td class="num">0.0579</td><td class="num">0.0552</td><td class="num">0.820</td><td class="num">0.229</td></tr>
+  <tr><td class="num">0.06</td><td class="num">1.67</td><td class="num">0.0559</td><td class="num">0.0545</td><td class="num">0</td><td class="num">0</td></tr>
+</table>
+</div>
+<p class="note">After fixing \(C=0.01\), we re-swept the learning rate and chose LR = 100 for all final experiments.</p>
+
+<!-- ============================================================ -->
+<h2 id="results">Results</h2>
+<p>
+  All numbers are raw mAP (0–1). Figures 1–2 report <strong>held-out test users</strong>, using 96 private checkpoints
+  (32 settings × 3 seeds) evaluated together. Figure 3 and the variant study use the <strong>auxiliary validation</strong> set.
+  Error bars and bands are ±1 sample SD over three seeds.
+</p>
+
+<h3>1. Same users, more videos per user</h3>
+<figure>
+  <img src="figures/fig1_videos_per_user.png" alt="Test mAP versus videos per training user for Video-DP, User-DP and non-private training">
+  <figcaption><strong>Figure 1.</strong> 88 fixed training users, \(\varepsilon = 32\). The number of training videos grows from 88 (k=1) to 704 (k=8).</figcaption>
+</figure>
+<p>
+  At \(k=1\), both private models score <strong>0.0537</strong>, as expected since the methods are identical. At \(k=8\),
+  <span class="v">Video-DP reaches 0.0862</span> and <span class="u">User-DP reaches 0.0634</span>. The extra recordings improve User-DP by
+  0.0097, which is about <strong>30%</strong> of the Video-DP gain (0.0325). At \(\varepsilon = 8\) the ratio is about 19%.
+  The non-private reference improves by 0.0404, and its gap to User-DP grows from 0.0471 to 0.0778.
+</p>
+<p>
+  <strong>Takeaway:</strong> even under the stronger user-level guarantee, more recordings from the same person still add
+  recognition signal. However, the benefit is much smaller than under video-level privacy, where each extra recording is a new
+  independently sampled and clipped unit.
+</p>
+
+<h3>2. Relaxing the privacy budget</h3>
+<figure>
+  <img src="figures/fig2_privacy_budget.png" alt="Test mAP versus privacy budget epsilon at k=4">
+  <figcaption><strong>Figure 2.</strong> 88 users, \(k=4\) videos each (352 training videos). The dashed line is the untrained-head reference (0.0472). The non-private reference on the same videos is 0.1305.</figcaption>
+</figure>
+<p>
+  Both methods improve at every step from \(\varepsilon=2\) to \(32\): <span class="v">Video-DP 0.0527 → 0.0710</span>,
+  <span class="u">User-DP 0.0493 → 0.0597</span>. The paired gap widens from 0.0035 to 0.0113. The same monotone trend holds at \(k=8\).
+  Across all 12 settings with \(k&gt;1\), every one of the 36 seed-matched pairs has Video-DP above User-DP.
+</p>
+<div class="table-wrap">
+<table>
+  <tr><th class="num">\(\varepsilon\)</th><th class="num">Video-DP, k=4</th><th class="num">User-DP, k=4</th><th class="num">Video-DP, k=8</th><th class="num">User-DP, k=8</th></tr>
+  <tr><td class="num">2</td><td class="num">0.0527</td><td class="num">0.0493</td><td class="num">0.0584</td><td class="num">0.0496</td></tr>
+  <tr><td class="num">4</td><td class="num">0.0565</td><td class="num">0.0509</td><td class="num">0.0657</td><td class="num">0.0518</td></tr>
+  <tr><td class="num">8</td><td class="num">0.0608</td><td class="num">0.0531</td><td class="num">0.0734</td><td class="num">0.0549</td></tr>
+  <tr><td class="num">16</td><td class="num">0.0656</td><td class="num">0.0561</td><td class="num">0.0805</td><td class="num">0.0587</td></tr>
+  <tr><td class="num">32</td><td class="num">0.0710</td><td class="num">0.0597</td><td class="num">0.0862</td><td class="num">0.0634</td></tr>
+</table>
+</div>
+
+<h3>3. Same videos per user, more users</h3>
+<figure>
+  <img src="figures/fig3_training_users.png" alt="Validation mAP versus number of training users">
+  <figcaption><strong>Figure 3.</strong> \(k=4\), \(\varepsilon=32\), 110 updates for every setting (≈32 recordings per step). Cohorts are nested within each repeat, and the three repeats vary both the seed and the user subset.</figcaption>
+</figure>
+<p>
+  Here we ask whether adding <em>different people</em>, rather than more recordings of the same people, lets User-DP catch up.
+  Going from 24 to 88 users, <span class="u">User-DP improves 0.0575 → 0.0644</span> and <span class="v">Video-DP improves 0.0635 → 0.0738</span>.
+  Both increase monotonically, but the paired gap <strong>widens</strong>: from 0.0060 to 0.0094 at \(\varepsilon=32\), and from 0.0034 to 0.0076 at \(\varepsilon=8\).
+  Note that this experiment changes several things together: the number of distinct videos (96 → 352), the sampling rate,
+  and the recalibrated noise. It measures the overall effect of growing the training set this way.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="variants">Exploring better user-level updates</h2>
+<p>
+  After the main comparison, we kept the same representation and tried several ways to build a better per-user update
+  (auxiliary validation, \(\varepsilon = 32\)). D1 and D2 use three paired seeds. D3 and D4 are single-seed runs.
+</p>
+<figure>
+  <img src="figures/fig4_algorithm_table.png" alt="Table of user-level training variants and their change in mAP">
+  <figcaption><strong>Figure 4.</strong> Selected user-level training variants. Δ = variant − reference.</figcaption>
+</figure>
+<div class="table-wrap">
+<table>
+  <tr><th>Variant</th><th>Result</th><th>Reading</th></tr>
+  <tr><td><strong>D1</strong> Two-stage clipping (clip each video, average, clip the user)</td><td>Paired mean differences between −0.000117 and +0.000065 over four settings</td><td>Negligible effect</td></tr>
+  <tr><td><strong>D2</strong> Local updates (2 or 4 steps per user)</td><td>4 steps: +0.000527 at \(k=4\), −0.000323 at \(k=8\)</td><td>Consistent in sign across all 3 seeds, but the sign flips with \(k\)</td></tr>
+  <tr><td><strong>D3</strong> Restricting the update space</td><td>Standard 0.06817. Fixed projection \(r=64\): 0.06682. Best low-rank head ≈ 0.05148. Best shared subspace (32-d): 0.06761</td><td>No gain from restricting parameters or directions</td></tr>
+  <tr><td><strong>D3</strong> Auxiliary initialization</td><td>Aux-only training: 0.16275. After private fine-tuning (LR = 1): 0.16235</td><td>The high score comes from the auxiliary stage. Private fine-tuning adds nothing (−0.0004)</td></tr>
+  <tr><td><strong>D4</strong> Tail iterate averaging</td><td>Last iterate 0.06817. Average of last 20 / 40 iterates: 0.06724 / 0.06710</td><td>The last iterate is slightly better</td></tr>
+</table>
+</div>
+<p>
+  <strong>Explaining a negative result.</strong> Low-dimensional projection is meant to reduce the number of noisy directions.
+  However, even with the noise <em>turned off</em> (clipping and schedule kept), the standard model reaches 0.12056 while the \(r=64\)
+  projection reaches only 0.06781. The projection and optimizer configuration therefore already lose about 0.053 mAP before any privacy noise is added.
+</p>
+<p>
+  <strong>Conclusion from D:</strong> for a classifier trained from scratch, standard User-DP remains our main method. When labeled
+  auxiliary users are available, the auxiliary model and the private fine-tuning should be evaluated and reported <em>separately</em>,
+  so it is clear which stage actually contributes.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="problems">Problems encountered</h2>
+<h3>Private training near chance</h3>
+<p>
+  Our first DP runs barely beat the untrained reference. Instead of assuming a bug, we ran a zero-noise control with the identical
+  pipeline. The model learned clearly without noise, which localized the problem to <em>optimization under noise</em> rather than
+  to the sampler, the aggregation or the gradient code.
+</p>
+<h3>Extreme sensitivity to the clipping threshold</h3>
+<p>
+  With a loose \(C\), private utility stayed near chance. Finding a working configuration required sweeping \(C\) jointly with the
+  learning rate, epochs, batch size and momentum. Smaller \(C\) kept helping even with \(\eta C\) matched. We have not fully explained
+  why, and this remains an open question.
+</p>
+<h3>Low absolute mAP</h3>
+<p>
+  Even without privacy, our frozen-feature linear probe is far below end-to-end Charades models. Two diagnostics:
+</p>
+<ul>
+  <li>Removing the exact-\(k\) restriction and training on all available videos did not substantially raise non-private mAP.</li>
+  <li>The user-disjoint split explains only part of it: the same probe gets 0.1782 on the official split and 0.1574 on ours (−0.021).</li>
+</ul>
+<p>
+  Most of the remaining gap comes from the deliberately simple model (frozen VideoMAE, mean pooling, linear head). This is a design
+  choice. Sharing one small model across both privacy units removes model-related confounds from the comparison and keeps DP
+  noise manageable. To judge what a 0.01 mAP change means on this task, compare against the untrained (0.0472) and non-private
+  (0.1305 at \(k=4\)) references on the same cohort.
+</p>
+<h3>Confounds in the "more users" experiment</h3>
+<p>
+  With a fixed number of <em>expected epochs</em>, 24 users received only 30 updates while 88 users received 110. We switched to a
+  fixed 110 updates for every cohort size, so that each step processes about 32 recordings regardless of \(U\).
+</p>
+
+<!-- ============================================================ -->
+<h2 id="discussion">Discussion</h2>
+<h3>What the comparison does and does not show</h3>
+<p>
+  The two methods protect <strong>different units</strong>, and User-DP's guarantee is strictly stronger for \(k&gt;1\). The results
+  therefore do not show that User-DP is a "worse algorithm". They quantify the utility price of answering a different, stronger
+  privacy question. If the goal is to protect a person's full contribution, per-video training simply does not provide that guarantee.
+  Whether the price is worth paying depends on whom an application needs to protect.
+</p>
+<h3>Changes from the proposal</h3>
+<ul>
+  <li><strong>Frozen features instead of fine-tuning.</strong> This keeps the number of trainable parameters small under DP-SGD and lets both units share an identical model, at the cost of lower absolute mAP.</li>
+  <li><strong>User-disjoint split and fixed \(k\).</strong> No contributor appears in both training and evaluation. Fixing \(k\) avoids confounding the comparison with unequal per-user weighting.</li>
+  <li><strong>Priorities.</strong> The study of videos per user \(k\), originally an optional final stage, became the core experiment. Improved within-user aggregation became the exploratory D study.</li>
+</ul>
+<h3>Limitations and future work</h3>
+<ul>
+  <li>A lightweight frozen-feature model. Testing whether the gap persists with stronger encoders or private fine-tuning of the backbone.</li>
+  <li>One dataset (Charades) with a fixed \(k\) per user. Real platforms have heavy-tailed videos-per-user distributions, which calls for per-user contribution bounding and weighting.</li>
+  <li>The D3/D4 variants are single-seed. More seeds are needed before drawing firm conclusions.</li>
+  <li>Understanding why very tight clipping (\(C=0.01\), everything clipped) keeps helping.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="materials">Materials &amp; code</h2>
+<ul>
+  <li><a href="docs/proposal.pdf">Project proposal (PDF)</a></li>
+  <li><a href="docs/midterm_report.pdf">Midterm report (PDF)</a>. Note: midterm numbers used a preliminary configuration (LR = 10) and are superseded by the results above.</li>
+  <li><a href="code/Charades_Slide_Figures.ipynb">Figure notebook (.ipynb)</a>. Reproduces Figures 1–4 offline from the embedded result tables (Python, NumPy, pandas, Matplotlib).</li>
+  <li><span style="background:var(--todo)">TODO: Final presentation slides</span></li>
+  <li><span style="background:var(--todo)">TODO: Source code repository (training + evaluation)</span></li>
+  <li><span style="background:var(--todo)">TODO (optional): presentation video</span></li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="refs">References</h2>
+<ol class="refs">
+  <li>B. Ghazi, P. Kamath, R. Kumar, P. Manurangsi, R. Meka, C. Zhang. <em>User-level differential privacy with few examples per user.</em> NeurIPS 2023.</li>
+  <li>D. Levy, Z. Sun, K. Amin, S. Kale, A. Kulesza, M. Mohri, A. T. Suresh. <em>Learning with user-level privacy.</em> NeurIPS 2021.</li>
+  <li>Z. Luo, Y. Zou, Y. Yang, Z. Durante, D.-A. Huang, Z. Yu, C. Xiao, L. Fei-Fei, A. Anandkumar. <em>Differentially private video activity recognition.</em> WACV 2024.</li>
+  <li>H. B. McMahan, D. Ramage, K. Talwar, L. Zhang. <em>Learning differentially private recurrent language models.</em> arXiv:1710.06963, 2017.</li>
+  <li>G. A. Sigurdsson, G. Varol, X. Wang, I. Laptev, A. Farhadi, A. Gupta. <em>Hollywood in homes: Crowdsourcing data collection for activity understanding.</em> ECCV 2016.</li>
+  <li>Z. Xu, M. Collins, Y. Wang, L. Panait, S. Oh, S. Augenstein, T. Liu, F. Schroff, H. B. McMahan. <em>Learning to generate image embeddings with user-level differential privacy.</em> CVPR 2023.</li>
+</ol>
+
+</main>
+
+<footer>
+  Evelyn Liu &amp; Peiyuan Zhang · CS 566, University of Wisconsin–Madison · Fall 2026
+</footer>
+
+</body>
+</html>
