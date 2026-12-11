@@ -73,8 +73,7 @@
     <a class="btn" href="docs/proposal.pdf">Proposal</a>
     <a class="btn" href="docs/midterm_report.pdf">Midterm Report</a>
     <a class="btn" href="#presentation">Final Presentation</a>
-    <!-- TODO: replace href with the GitHub repository URL -->
-    <a class="btn todo" href="#materials">Code (TODO)</a>
+    <a class="btn" href="https://github.com/Evelyn131313/cs566-user-dp-video/tree/main/code">Code</a>
     <a class="btn" href="code/Charades_Slide_Figures.ipynb">Figure Notebook</a>
   </div>
 </header>
@@ -105,7 +104,7 @@
   growing to \(k\varepsilon\). User-level DP directly bounds the combined contribution of all data 
   from one user.
   
-  While user-level DP might provides stronger privacy protection, it is unclear how this change in the 
+  While user-level DP might provide stronger privacy protection, it is unclear how this change in the 
   protected unit affects recognition utility. In particular, additional videos provide more 
   training observations within each user, potentially improving user-level private learning.
   We investigate these effects on the Charades dataset through a controlled comparison of 
@@ -172,10 +171,10 @@ In our setting, each user contributes multiple distinct videos, and each video i
   We adopt the standard DP-SGD framework to investigate how the privacy–accuracy tradeoff might differ under the video-level and user-level regimes. Also, we care about
   how it scales with the amount of training data. In particular, we study the effects of the privacy budget \(\varepsilon\), the number 
   of videos per user \(k\), and the number of training users \(U\). For fair comparisons, we run both private methods with the same video
-  representations, classifier, loss, and optimizer. For each individual run, we also control the sampling rate, number of training steps, and noise multiplier. </
+  representations, classifier, loss, and optimizer. For each individual run, we also control the sampling rate, number of training steps, and noise multiplier.
 </p>
 <p>
-  Our pipeline consists of a frozen pretrained video encoder and a linear classifier. The video encoder will serve as a fixed feature extractor. 
+  Our pipeline consists of a frozen pretrained video encoder and a linear classifier. The video encoder will serve as a fixed feature extractor,
   allowing us to perform private training without updating the parameters of the large pretrained model.
   This is a standard methodology in many privacy-related tasks, as it reduces the dimensionality of private optimization
   and the impact of DP noise. For each video, we extract features from \(m\) temporal clips, average them into a single video representation, and apply PCA and L2 normalization.  
@@ -253,9 +252,15 @@ In our setting, each user contributes multiple distinct videos, and each video i
   multiplier. Each \(\varepsilon\) is accounted for a single training run with respect to its own protected unit.
 </p>
 
-<div class="todo-box">
-  <strong>TODO (code):</strong> link the training code here. It should cover feature extraction, the user-disjoint split, the DP-SGD
-  backend with both privacy units, the accountant and the run configs, with a short "how to reproduce" (environment + commands).
+<div class="callout">
+  <strong>Code.</strong> <a href="code/Charades_Final_Results.ipynb">Charades_Final_Results.ipynb</a> contains the full pipeline: Charades download,
+  VideoMAE feature extraction, the user-disjoint split, PCA, DP-SGD with both privacy units, RDP accounting (Opacus),
+  all experiments (A/B/C, user scaling, D variants) and the figures. It runs in three modes:
+  <code>plot_only</code> (default; no data needed, rebuilds the figures from the reported summaries),
+  <code>train_from_cache</code> (retrains all heads from cached VideoMAE features) and
+  <code>from_scratch</code> (downloads Charades and extracts features; GPU recommended).
+  Built-in checks verify the analytic gradients, joint clipping, the \(k=1\) identity and the privacy accounting before any experiment runs.
+  See the <a href="https://github.com/Evelyn131313/cs566-user-dp-video/tree/main/code">code README</a>.
 </div>
 
 <!-- ============================================================ -->
@@ -461,7 +466,7 @@ In our setting, each user contributes multiple distinct videos, and each video i
   <li><a href="docs/midterm_report.pdf">Midterm report (PDF)</a>. Note: midterm numbers used a preliminary configuration (LR = 10) and are superseded by the results above.</li>
   <li><a href="code/Charades_Slide_Figures.ipynb">Figure notebook (.ipynb)</a>. Reproduces Figures 1–4 offline from the embedded result tables (Python, NumPy, pandas, Matplotlib).</li>
   <li>Final presentation: <a href="#presentation">embedded recording</a> · <a href="docs/presentation.mp4" download>MP4</a> · <a href="https://docs.google.com/videos/d/1vRZ0vximUhUVpkFzOV4T8hAQGql9ZQfpIrDk6GM61lM/play?usp=sharing">Google Vids</a></li>
-  <li><span style="background:var(--todo)">TODO: Source code repository (training + evaluation)</span></li>
+  <li><a href="code/Charades_Final_Results.ipynb">Full pipeline notebook (.ipynb)</a>: download, feature extraction, split, DP-SGD (Video-DP / User-DP), accounting, all experiments and figures. Default mode <code>plot_only</code> runs without data. See the <a href="https://github.com/Evelyn131313/cs566-user-dp-video/tree/main/code">code README</a> · <a href="https://github.com/Evelyn131313/cs566-user-dp-video">GitHub repository</a>.</li>
 </ul>
 
 <!-- ============================================================ -->
