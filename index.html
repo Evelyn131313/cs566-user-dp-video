@@ -252,17 +252,6 @@ In our setting, each user contributes multiple distinct videos, and each video i
   multiplier. Each \(\varepsilon\) is accounted for a single training run with respect to its own protected unit.
 </p>
 
-<div class="callout">
-  <strong>Code.</strong> <a href="code/Charades_Final_Results.ipynb">Charades_Final_Results.ipynb</a> contains the full pipeline: Charades download,
-  VideoMAE feature extraction, the user-disjoint split, PCA, DP-SGD with both privacy units, RDP accounting (Opacus),
-  all experiments (A/B/C, user scaling, D variants) and the figures. It runs in three modes:
-  <code>plot_only</code> (default; no data needed, rebuilds the figures from the reported summaries),
-  <code>train_from_cache</code> (retrains all heads from cached VideoMAE features) and
-  <code>from_scratch</code> (downloads Charades and extracts features; GPU recommended).
-  Built-in checks verify the analytic gradients, joint clipping, the \(k=1\) identity and the privacy accounting before any experiment runs.
-  See the <a href="https://github.com/Evelyn131313/cs566-user-dp-video/tree/main/code">code README</a>.
-</div>
-
 <!-- ============================================================ -->
 <h3 id="calibration">Parameter calibrations</h3>
 <p>
@@ -282,41 +271,77 @@ In our setting, each user contributes multiple distinct videos, and each video i
   We also verify the training implementation through the equivalence of Video-DP and User-DP at \(k=1\) and a zero-noise control. Based on preliminary optimizer calibration, we use a clipping threshold of \(C=0.01\) and a learning rate of \(\eta=100\) throughout the main DP experiments.
 </p>
 
+<div class="callout">
+  <strong>Code.</strong> <a href="code/Charades_Final_Results.ipynb">Charades_Final_Results.ipynb</a> contains the full pipeline: Charades download,
+  VideoMAE feature extraction, the user-disjoint split, PCA, DP-SGD with both privacy units, RDP accounting (Opacus),
+  all experiments (A/B/C, user scaling, D variants) and the figures. It runs in three modes:
+  <code>plot_only</code> (default; no data needed, rebuilds the figures from the reported summaries),
+  <code>train_from_cache</code> (retrains all heads from cached VideoMAE features) and
+  <code>from_scratch</code> (downloads Charades and extracts features; GPU recommended).
+  Built-in checks verify the analytic gradients, joint clipping, the \(k=1\) identity and the privacy accounting before any experiment runs.
+  See the <a href="https://github.com/Evelyn131313/cs566-user-dp-video/tree/main/code">code README</a>.
+</div>
+
+
 
 <!-- ============================================================ -->
 <h2 id="results">Results</h2>
 <p>
-  We investigate how the privacy–utility tradeoff depends on the number of videos per user \(k\) and the privacy budget \(\varepsilon\). We then examine whether the observed difference between video-level and user-level DP can be explained by privacy noise and the limited number of training users.
+  We investigate how the privacy–accuracy tradeoff depends on the number of videos per user \(k\) and
+  the privacy budget \(\varepsilon\). Also, we examine whether the observed difference between video-level
+  and user-level DP can be explained by privacy noise and the limited number of training users.
 </p>
 <p>
-  The main results are reported on held-out test users, using 96 trained models (84 private models and 12 non-private models). The subsequent diagnostic experiments and algorithmic exploration use the auxiliary validation set. All recognition results are reported in mAP (on a scale from 0 to 1), with error bars representing one standard deviation across three repetitions in the main experiments.
+  The main results are reported on test users, using 96 trained models (84 private models 
+  and 12 non-private models). All recognition results are reported in mAP (on a scale from 0 to 1), 
+  with error bars to represent standard deviation across repetitions in the main experiments.
 </p>
 
 <h3>1. Effect of the number of videos per user</h3>
 <p>
-  We first investigate how additional videos from the same users affect private recognition. By fixing the training population at \(U=88\) and varying \(k\), we increase the number of training observations without changing the number of user-level protected units.
+  We first investigate how additional videos from the same users affect private recognition performance. 
+  By fixing the training population at \(U=88\) and varying \(k\), we increase the number of training 
+  observations without changing the number of user-level protected units.
 </p>
 <figure>
   <img src="figures/fig1_videos_per_user.png" alt="Test mAP versus videos per training user for Video-DP, User-DP and non-private training">
   <figcaption><strong>Figure 1.</strong> Recognition performance as a function of the number of videos per user, with \(U=88\) and \(\varepsilon=32\). The number of training videos increases from 88 (\(k=1\)) to 704 (\(k=8\)).</figcaption>
 </figure>
 <p>
-  At \(k=1\), the two private methods coincide and achieve a test mAP of <strong>0.0537</strong> at \(\varepsilon=32\). As \(k\) increases from 1 to 8, <span class="v">Video-DP improves to 0.0862</span>, while <span class="u">User-DP improves to 0.0634</span>. The improvement under User-DP is approximately <strong>30%</strong> of that under Video-DP. At \(\varepsilon=8\), this proportion is approximately 19%. Meanwhile, the non-private reference improves by 0.0404, and its gap to User-DP grows from 0.0471 to 0.0778.
+  At \(k=1\), the two private methods coincide and achieve a test mAP of <strong>0.0537</strong>
+  at \(\varepsilon=32\). As \(k\) increases from 1 to 8, <span class="v">Video-DP improves to 0.0862</span>, 
+  while <span class="u">User-DP improves to 0.0634</span>. The improvement under User-DP is approximately
+  <strong>30%</strong> of that under Video-DP. At \(\varepsilon=8\), this proportion is approximately 19%.
+  Meanwhile, the non-private reference improves by 0.0404, and its gap to User-DP grows from 0.0471 to 0.0778.
 </p>
 <p>
-  Additional videos therefore improve recognition under both privacy settings, but their benefit is substantially smaller under user-level privacy. This is consistent with the noise scaling discussed in the methodology: increasing \(k\) reduces the noise scale in the averaged Video-DP update, while the noise scale of User-DP remains unchanged. User-DP can still benefit from additional observations through improved estimation of each user's contribution.
+  This suggests more videos improve performance under both privacy settings, but their benefit is 
+  smaller under user-level privacy. This is consistent with the noise scaling discussed 
+  in the methodology: increasing \(k\) reduces the noise scale in the averaged 
+  Video-DP update, while the noise scale of User-DP remains unchanged. 
+  User-DP can still benefit from more observations through improved 
+  estimation of each user's contribution.
 </p>
 
 <h3>2. Effect of the privacy budget</h3>
 <p>
-  We next investigate how recognition utility changes as the privacy constraint is relaxed. We fix the training population at \(U=88\) and examine \(k=4\) and \(k=8\) over privacy budgets ranging from \(\varepsilon=2\) to \(\varepsilon=32\).
+  We next investigate how performance changes when the privacy constraint is relaxed.
+  We fix the training population at \(U=88\) and examine \(k=4\) and \(k=8\) over diffrent privacy parameters 
+  ranging from \(\varepsilon=2\) to \(\varepsilon=32\).
 </p>
 <figure>
   <img src="figures/fig2_privacy_budget.png" alt="Test mAP versus privacy budget epsilon at k=4">
-  <figcaption><strong>Figure 2.</strong> Privacy–utility curves for Video-DP and User-DP with \(U=88\) and \(k=4\). The dashed line represents the mean mAP of randomly initialized, untrained classifiers (0.0472). The non-private reference on the same training videos is 0.1305.</figcaption>
+  <figcaption><strong>Figure 2.</strong> Privacy–utility curves for Video-DP and User-DP
+    with \(U=88\) and \(k=4\). The dashed line represents the mean mAP of randomly initialized,
+    untrained classifiers (0.0472). The non-private reference on the same training videos is 
+    0.1305.</figcaption>
 </figure>
 <p>
-  Both methods improve as \(\varepsilon\) increases and less Gaussian noise is required. However, relaxing the privacy budget does not reduce the observed utility gap. At \(k=4\), <span class="v">Video-DP improves from 0.0527 to 0.0710</span>, while <span class="u">User-DP improves from 0.0493 to 0.0597</span>. The gap increases from 0.0035 to 0.0113, with a similar trend at \(k=8\).
+  Both methods improve as \(\varepsilon\) increases and less noise is needed.
+  However, relaxing the privacy budget does not reduce the accuracy gap.
+  At \(k=4\), <span class="v">Video-DP improves from 0.0527 to 0.0710</span>, while 
+  <span class="u">User-DP improves from 0.0493 to 0.0597</span>. The gap increases from
+  0.0035 to 0.0113, with a similar trend at \(k=8\).
 </p>
 <div class="table-wrap">
 <table>
@@ -335,18 +360,28 @@ In our setting, each user contributes multiple distinct videos, and each video i
 </table>
 </div>
 <p>
-  Across all 12 experimental settings with \(k&gt;1\), Video-DP achieves higher recognition utility in <strong>all 36 seed-matched comparisons</strong>. Moreover, even at \(\varepsilon=32\), both methods remain substantially below the non-private reference. These observations motivate a closer investigation of the factors limiting user-level private learning.
+  Across all 12 experimental settings with \(k&gt;1\), Video-DP achieves higher performance in 
+  <strong>all 36 seed-matched comparisons</strong>. Moreover, 
+  even at \(\varepsilon=32\), both methods remain largely below the non-private reference. 
+  These observations motivate a closer investigation of the factors limiting user-level performance.
 </p>
 
 <!-- ============================================================ -->
 <h2 id="problems">Understanding the utility gap</h2>
 <p>
-  The preceding experiments show that user-level private learning benefits less from additional videos and relaxed privacy constraints than video-level private learning. We investigate two possible explanations: the effect of privacy noise on the optimization process and the relatively small number of training users.
+  The preceding experiments show that user-level private learning benefits less from
+  more videos and relaxed privacy target than video-level private learning.
+  We investigate two possible explanations: the effect of privacy noise on the optimization 
+  process and the relatively small number of training users.
 </p>
 
 <h3>1. Effect of privacy noise</h3>
 <p>
-  One possible explanation for the utility gap is that averaging heterogeneous video gradients within each user produces less effective training updates. Another is that User-DP introduces substantially more noise into the averaged gradient. To investigate these effects, we remove Gaussian noise while keeping the sampling, gradient aggregation, clipping, and optimization procedures unchanged.
+  One possible explanation for the utility gap is that averaging heterogeneous video 
+  gradients within each user produces less effective training updates. Another is that 
+  User-DP introduces substantially more noise into the averaged gradient. To investigate 
+  these effects, we remove Gaussian noise while keeping the sampling, gradient aggregation, 
+  clipping, and optimization procedures unchanged.
 </p>
 <div class="table-wrap">
 <table>
@@ -373,83 +408,73 @@ In our setting, each user contributes multiple distinct videos, and each video i
 </table>
 </div>
 <p>
-  <em>Zero-noise comparison on the auxiliary validation set, with \(U=88\), \(k=4\), \(C=0.01\), and a learning rate of 100. The zero-noise runs are diagnostic experiments and do not provide DP guarantees.</em>
+  <em>Zero-noise comparison on the auxiliary validation set, with \(U=88\), \(k=4\),
+    \(C=0.01\), and a learning rate of 100. The zero-noise runs are diagnostic experiments
+    and do not provide DP guarantees.</em>
 </p>
 <p>
-  Interestingly, user-level training performs better when privacy noise is removed, suggesting that within-user aggregation can provide effective learning updates. The performance ranking reverses when privacy noise is introduced, with User-DP experiencing approximately twice the reduction in mAP of Video-DP.
+  Interestingly, user-level training performs better when privacy noise is removed. This implies 
+  that within-user aggregation can provide effective learning updates. 
+  The performance ranking reverses when privacy noise is introduced, with User-DP 
+  experiencing approximately twice the reduction in mAP of Video-DP.
 </p>
 <p>
-  This observation supports the importance of noise scaling in explaining the utility gap. Although the two mechanisms also differ in their sampling and clipping behavior, user-level aggregation itself does not appear to prevent effective learning in this experiment.
+  This observation supports the importance of noise scaling in explaining the utility gap. 
+  Although the two mechanisms also differ in their sampling and clipping behavior, user-level 
+  aggregation itself does not appear to prevent effective learning in this experiment.
 </p>
 
 <h3>2. Effect of the number of training users</h3>
 <p>
-  Another possible explanation is the relatively small number of independent training users in Charades. Even when each user contributes several videos, the number of protected units under User-DP remains limited. We therefore investigate whether increasing the number of users can improve user-level private learning and reduce the utility gap.
+  Another possible explanation is the relatively small number of independent training 
+  users in Charades dataset. Even when each user contributes several videos, the number of protected
+  units under User-DP remains limited. We therefore investigate whether increasing the number
+  of users can improve user-level private learning and reduce the utility gap.
 </p>
 <p>
-  We fix \(k=4\) and increase the number of training users from 24 to 88. To avoid confounding the effect of the training population with the number of optimization steps, we fix the latter at 110 for every setting and recalibrate the Gaussian noise for each training population.
+  We fix \(k=4\) and increase the number of training users from 24 to 88. To avoid confounding
+  the effect of the training population with the number of optimization steps, we fix the
+  latter parameter at 110 for every setting and recalibrate the Gaussian noise for each training population.
 </p>
 <figure>
   <img src="figures/fig3_training_users.png" alt="Validation mAP versus number of training users">
   <figcaption><strong>Figure 3.</strong> Recognition performance as a function of the number of training users, with \(k=4\), \(\varepsilon=32\), and 110 optimization steps. User subsets are nested within each repetition, and the three repetitions vary both the training seed and the selected user subset.</figcaption>
 </figure>
 <p>
-  At \(\varepsilon=32\), increasing the number of users <span class="u">improves User-DP from 0.0575 to 0.0644</span> and <span class="v">Video-DP from 0.0635 to 0.0738</span>. However, the utility gap increases from 0.0060 to 0.0094. A similar trend is observed at \(\varepsilon=8\), where the gap increases from 0.0034 to 0.0076.
+  At \(\varepsilon=32\), increasing the number of users <span class="u">improves User-DP
+    from 0.0575 to 0.0644</span> and <span class="v">Video-DP from 0.0635 to 0.0738</span>. 
+  However, the utility gap increases from 0.0060 to 0.0094. A similar trend is observed at
+  \(\varepsilon=8\), where the gap increases from 0.0034 to 0.0076.
 </p>
 <p>
-  Increasing the training population is therefore beneficial to user-level private learning, but it also improves video-level private learning. Within the population sizes considered here, increasing the number of users does not alleviate the relative disadvantage of User-DP.
+  Hence, increasing the training population benefits user-level private 
+  learning, but it also improves video-level private learning. Within the population sizes
+  considered here, increasing the number of users does not alleviate the relative disadvantage of User-DP.
 </p>
 <p>
-  This experiment increases the total number of training videos and reduces the sampling rate, which in turn changes the calibrated noise multiplier. However, at a fixed \(k\), the ratio between the noise scales of the two methods remains unchanged. The experiment therefore captures the overall effect of growing the training population, rather than isolating a single statistical or optimization factor.
+  This experiment increases the total number of training videos and reduces the sampling 
+  rate, which in turn changes the calibrated noise multiplier. However, at a fixed \(k\), 
+  the ratio between the noise scales of the two methods remains unchanged. The experiment
+  therefore captures the overall effect of growing the training population, rather than
+  isolating a single statistical or optimization factor.
 </p>
 
 <!-- ============================================================ -->
 <h2 id="variants">Exploring improved user-level learning</h2>
 <p>
-  The preceding experiments suggest that user-level private learning is affected by the interaction between within-user gradient aggregation, privacy noise, and the available training population. We therefore explore several modifications to the standard User-DP mechanism, targeting different potential sources of utility loss.
+  The previous results indicate that the standard User-DP method yields weaker performance
+  than the Video-DP counterpart. This contradicts our expection and the existing work on image recognition task.
+  Motivated by this, we explore several modifications to improve the utilization of within-user data and reduce the impact of privacy noise.
 </p>
-
-<h3>1. Within-user aggregation and local updates</h3>
+<ul>
+  <li><strong>Two-stage clipping.</strong> We clip individual video gradients before averaging them within each user, followed by user-level clipping to control the overall sensitivity.</li>
+  <li><strong>Local updates.</strong> Instead of averaging gradients at the current model, we perform multiple local optimization steps on each sampled user's videos before clipping the resulting update.</li>
+  <li><strong>Low-dimensional optimization.</strong> To reduce the magnitude of privacy noise, we explore fixed gradient projection, low-rank parameterization of the classifier, and further feature dimension reduction.</li>
+  <li><strong>Auxiliary initialization.</strong> We initialize the classifier using labeled auxiliary data instead of random initialization, and subsequently fine-tune it with User-DP.</li>
+  <li><strong>Iterate averaging.</strong> We average the model parameters over the final training iterations to reduce fluctuations caused by noisy gradient updates.</li>
+</ul>
 <p>
-  Videos contributed by the same user may contain different actions, scenes, and labels, resulting in heterogeneous gradients. We investigate whether clipping individual video gradients before averaging can improve the resulting user contribution. Specifically, we apply video-level clipping, average the clipped gradients within each user, and then apply user-level clipping before adding privacy noise.
-</p>
-<p>
-  We also consider multiple local optimization steps within each sampled user. Instead of constructing the user contribution from a single gradient evaluation, we perform several local updates using that user's videos and clip the resulting model update. The motivation is to make better use of the available within-user observations before forming a single bounded contribution.
-</p>
-<p>
-  Two-stage clipping produces negligible changes in mAP. Local updates provide small improvements at \(k=4\), but decrease performance at \(k=8\). These results suggest that neither modification consistently improves the utilization of within-user data.
-</p>
-
-<h3>2. Low-dimensional private optimization</h3>
-<p>
-  Since the total magnitude of Gaussian noise grows with the square root of the number of trainable parameters, reducing the dimensionality of private optimization may improve utility. We investigate three approaches: projecting gradients onto a fixed low-dimensional subspace constructed from auxiliary data, using a low-rank parameterization of the classifier, and further reducing the feature dimension.
-</p>
-<p>
-  None of these approaches improves recognition performance over the standard User-DP classifier. To understand this result, we compare the standard model and the projected model with Gaussian noise turned off, while retaining the clipping and optimization settings. The standard model achieves 0.1206 mAP, whereas the model using a 64-dimensional gradient projection achieves only 0.0678.
-</p>
-<p>
-  This result indicates that restricting the optimization space can substantially reduce recognition utility even in the absence of privacy noise. Consequently, the reduction in noise dimensionality may be outweighed by the loss of useful learning directions.
-</p>
-
-<h3>3. Auxiliary initialization</h3>
-<p>
-  Another difficulty is that private optimization must learn a classifier from a random initialization using noisy gradients and a limited training population. We therefore investigate whether a classifier pretrained on labeled auxiliary data provides a better starting point for user-level private learning.
-</p>
-<p>
-  The auxiliary-only model achieves a validation mAP of 0.16275, while subsequent private fine-tuning with a learning rate of 1 achieves 0.16235. Although auxiliary training substantially improves recognition utility relative to training from scratch, the private fine-tuning stage does not provide an additional improvement.
-</p>
-<p>
-  This experiment highlights the value of auxiliary data, while also demonstrating the difficulty of extracting additional useful information from the private training population.
-</p>
-
-<h3>4. Iterate averaging</h3>
-<p>
-  To reduce the variability introduced by noisy optimization, we average the model parameters over the final training iterations. Such averaging may reduce random fluctuations in the classifier. In our experiments, however, averaging the final 20 or 40 iterates produces slightly lower mAP than using the final iterate directly.
-</p>
-
-<h3>Summary of algorithmic exploration</h3>
-<p>
-  The following table summarizes the user-level training variants and their performance on the auxiliary validation set. D1 and D2 use three paired training seeds, while D3 and D4 use a single seed.
+  The results are summarized in the following table. None of these modifications consistently improves upon standard User-DP. In particular, restricting the optimization space reduces both the noise dimension and the available learning directions, while auxiliary initialization substantially improves recognition performance but gains no further utility from private fine-tuning.
 </p>
 <div class="table-wrap">
 <table>
@@ -486,7 +511,10 @@ In our setting, each user contributes multiple distinct videos, and each video i
 </table>
 </div>
 <p>
-  Overall, these experiments illustrate the difficulty of improving user-level private learning through simple modifications. In particular, reducing the number of noisy directions or changing the aggregation procedure may also reduce the quality of the learning signal. Standard User-DP therefore remains our primary method.
+  Overall, these experiments illustrate the difficulty of improving user-level private 
+  learning through simple modifications. In particular, reducing the number of noisy directions
+  or changing the aggregation procedure may also reduce the quality of the learning signal.
+  Standard User-DP therefore remains our primary method.
 </p>
 
 <!-- ============================================================ -->
@@ -494,51 +522,70 @@ In our setting, each user contributes multiple distinct videos, and each video i
 
 <h3>Why is user-level private learning difficult?</h3>
 <p>
-  Our experiments reveal a substantial difference in how video-level and user-level DP benefit from additional training data. Increasing either the number of videos per user or the number of training users improves recognition under both privacy settings. However, the observed gains are consistently smaller under user-level privacy in the settings considered.
+  Our experiments reveal a difference in how video-level and 
+  user-level DP benefit from additional training data. Increasing either the number 
+  of videos per user or the number of training users improves recognition under 
+  both privacy settings. However, the observed gains are consistently smaller 
+  under user-level privacy in the settings considered.
 </p>
 <p>
-  The noise-scaling analysis and zero-noise experiments provide an explanation for this behavior. While user-level aggregation can effectively combine information from multiple videos, the number of independently sampled protected contributions remains limited by the number of users. Consequently, additional videos do not provide the same reduction in privacy noise as they do under video-level DP. The experiments on increasing the number of users further show that growing the training population benefits both privacy mechanisms without necessarily reducing their utility gap.
+  The noise-scaling analysis and zero-noise experiments provide an explanation
+  for this behavior. While user-level aggregation can effectively combine information
+  from multiple videos, the number of independently sampled protected contributions remains 
+  limited by the number of users. Consequently, additional videos do not provide the same 
+  reduction in privacy noise as they do under video-level DP. The experiments on 
+  increasing the number of users further show that growing the training population 
+  benefits both privacy mechanisms without necessarily reducing their utility gap.
 </p>
 <p>
-  The relatively low absolute recognition performance also reflects the difficulty of learning in our experimental setting, which involves only 88 training users in the main experiments, 157 action classes, and 20,253 trainable parameters. Our lightweight frozen-feature model makes the comparison computationally manageable, but stronger video representations and larger training populations may lead to different privacy–utility tradeoffs.
+  The relatively low absolute recognition performance also reflects the difficulty 
+  of learning in our experimental setting, which involves only 88 training users in 
+  the main experiments, 157 action classes, and 20,253 trainable parameters. Our 
+  lightweight frozen-feature model makes the comparison computationally manageable, 
+  but stronger video representations and larger training populations may lead to
+  different privacy–utility tradeoffs. We considered switching to alternative large-scale
+  video datasets. However, this exploration failed as many either have restricted access
+  due to privacy concerns or lack reliable user labels and annotations.
 </p>
-
-<h3>Implementation difficulties</h3>
-<p>
-  Our initial private training runs achieved recognition performance close to that of an untrained classifier. Zero-noise experiments indicated that the training pipeline could learn useful representations of the classification task, while preliminary optimizer calibration showed that the learning rate had a substantial effect on private utility. These observations motivated the final training configuration with a learning rate of 100 and a clipping threshold of \(C=0.01\).
-</p>
-<p>
-  Another difficulty was separating the effect of the number of training users from the optimization budget. Training for a fixed number of expected epochs resulted in different numbers of updates across population sizes. We addressed this by using a fixed number of optimization steps in the final user-scaling experiment.
-</p>
-
-<h3>Changes from the proposal</h3>
-<ul>
-  <li><strong>Frozen features instead of fine-tuning.</strong> We use a frozen pretrained video encoder and train only a linear classifier, reducing the dimensionality and computational cost of private optimization.</li>
-  <li><strong>Controlled training populations.</strong> We introduce user-disjoint data splits and fix the number of videos contributed by each training user, allowing us to study different privacy units without confounding the comparison with unequal per-user weighting.</li>
-  <li><strong>Expanded empirical investigation.</strong> In addition to the original privacy–utility comparison, we systematically investigate the effects of videos per user, training population size, and several modifications to user-level private learning.</li>
-</ul>
 
 <h3>Limitations and future work</h3>
 <p>
-  Our experiments are conducted on a single dataset with a relatively small user population and a lightweight video-recognition model. An important extension would be to investigate whether the observed scaling behavior persists with larger training populations, more videos per user, and stronger video representations.
+  Our experiments are conducted on a single dataset with a relatively small user population 
+  and a lightweight video-recognition model. An important extension would be to investigate
+  whether the observed scaling behavior persists with larger training populations,
+  more videos per user, and stronger video representations.
 </p>
 <p>
-  We also restrict each training user to the same number of videos. Real-world datasets often contain substantially different numbers of videos across users, introducing additional questions about contribution bounding, aggregation, and weighting.
+  We also restrict each training user to the same number of videos. Real-world 
+  datasets often contain substantially different numbers of videos across users, 
+  introducing additional questions about contribution bounding, aggregation, and weighting.
 </p>
 <p>
-  Finally, our algorithmic exploration suggests that improving user-level private learning requires a better balance between preserving useful training information and controlling privacy noise. Developing mechanisms that more effectively exploit multiple heterogeneous observations within each protected user remains an important direction for future work.
+  Finally, our algorithmic exploration suggests that improving user-level private 
+  learning requires a better balance between preserving useful training information and c
+  ontrolling privacy noise. Developing mechanisms that more effectively exploit multiple 
+  heterogeneous observations within each protected user remains an important direction for future work.
 </p>
 
 <!-- ============================================================ -->
 <h2 id="conclusion">Conclusion</h2>
 <p>
-  We investigate video-level and user-level differential privacy for video recognition under a shared DP-SGD framework. Our experiments show that additional videos per user and larger training populations improve recognition under both privacy settings, but the gains are consistently smaller for User-DP in the regimes considered.
+  We investigate video-level and user-level differential privacy for video recognition 
+  under a shared DP-SGD framework. Our experiments show that additional videos per user 
+  and larger training populations improve recognition under both privacy settings, but 
+  the gains are consistently smaller for User-DP in the regimes considered.
 </p>
 <p>
-  The noise-scaling analysis and zero-noise comparisons indicate that privacy noise plays an important role in this difference. We further explore alternative aggregation mechanisms, local updates, low-dimensional optimization, auxiliary initialization, and iterate averaging, without obtaining consistent improvements over standard User-DP.
+  The noise-scaling analysis and zero-noise comparisons indicate that privacy noise 
+  plays an important role in this difference. We further explore alternative aggregation mechanisms,
+  local updates, low-dimensional optimization, auxiliary initialization, and iterate averaging, 
+  without obtaining consistent improvements over standard User-DP.
 </p>
 <p>
-  These results highlight the difficulty of exploiting additional training observations within each protected user. Understanding how to retain their statistical value while controlling the influence of the entire user is an important challenge for user-level differentially private video recognition.
+  These results highlight the difficulty of exploiting additional training observations 
+  within each protected user. Understanding how to retain their statistical value while 
+  controlling the influence of the entire user is an important challenge for user-level
+  differentially private video recognition.
 </p>
 
 <!-- ============================================================ -->
