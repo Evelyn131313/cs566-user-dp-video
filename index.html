@@ -97,15 +97,26 @@
 </nav>
 
 <div class="tldr">
-  <strong>TL;DR.</strong> Existing private video-recognition methods protect <em>one video</em> at a time. When a person contributes
-  several recordings, that guarantee degrades to roughly \(k\varepsilon\) for that person. We measure the utility cost of
-  instead protecting a user's <em>entire</em> contribution (user-level DP) on Charades, holding everything else fixed.
+  <strong> Overview. </strong> In this work, we investigate how video-recognition utility changes 
+  when the protected unit in differential privacy (DP) moves from a single video to a user's entire 
+  contribution to the training dataset. Existing private video-recognition methods typically 
+  protect <em>one video</em> at a time. When a person contributes \(k\) recordings, standard group 
+  privacy yields a weaker guarantee for that person's entire contribution, with the privacy parameter 
+  growing to \(k\varepsilon\). User-level DP directly bounds the combined contribution of all data 
+  from one user.
+  
+  While user-level DP might provides stronger privacy protection, it is unclear how this change in the 
+  protected unit affects recognition utility. In particular, additional videos provide more 
+  training observations within each user, potentially improving user-level private learning.
+  We investigate these effects on the Charades dataset through a controlled comparison of 
+  video-level and user-level DP.
+
   <ul>
-    <li>With one video per user, the two methods are identical (verified bit-for-bit). As each user contributes more videos, the methods separate.</li>
-    <li>From \(k=1\) to \(k=8\) videos per user at \(\varepsilon=32\), test mAP rises by <span class="v">+0.0325</span> for Video-DP and <span class="u">+0.0097</span> for User-DP. User-level training still benefits from extra videos, capturing about 30% of the video-level gain.</li>
-    <li>In all 36 seed-matched pairs with \(k&gt;1\), Video-DP scored higher than User-DP. That is the price of the strictly stronger guarantee.</li>
-    <li>Adding more users improves both methods, but within the range we tested the gap widens rather than closes.</li>
-  </ul>
+    <li>With one video per user, the two methods are identical (verified bit-for-bit). As each user contributes more videos, their recognition performance begins to diverge.</li>
+    <li>From \(k=1\) to \(k=8\) videos per user at \(\varepsilon=32\), test mAP rises by <span class="v">+0.0325</span> for Video-DP and <span class="u">+0.0097</span> for User-DP. User-level training benefits from additional videos, capturing about 30% of the video-level gain.</li>
+    <li>In all 36 seed-matched comparisons with \(k&gt;1\), Video-DP achieves higher mAP than User-DP, revealing a consistent utility cost associated with user-level protection in our experiments.</li>
+    <li>Adding more users improves both methods, but within the range we tested, the utility gap widens rather than closes.</li>
+    </ul>
 </div>
 
 <!-- ============================================================ -->
@@ -136,34 +147,39 @@
 </div>
 
 <!-- ============================================================ -->
-<h2 id="background">Background: what DP protects</h2>
+<h2 id="background"> DP Basics </h2>
 <p>
-  A randomized training algorithm \(M\) is \((\varepsilon,\delta)\)-differentially private if, for any two neighboring datasets
-  \(D, D'\) that differ in one <em>protected unit</em> and any set of outputs \(S\),
-</p>
+A randomized training algorithm \(M\) is \((\varepsilon,\delta)\)-differentially private if, for any two neighboring datasets \(D\) and \(D'\) that differ by the addition or removal of one <em>protected unit</em>, and any set of outputs \(S\),
 \[
-  \Pr[M(D)\in S] \;\le\; e^{\varepsilon}\,\Pr[M(D')\in S] + \delta .
+\Pr[M(D)\in S] \leq e^{\varepsilon}\Pr[M(D')\in S]+\delta.
 \]
+This definition limits how much the output distribution of the training algorithm can change when one protected unit is added or removed. The parameter \(\varepsilon\) controls the multiplicative change in output probabilities, while \(\delta\) allows a small additive slack. Smaller values of \(\varepsilon\) and \(\delta\) provide stronger privacy guarantees, often at the expense of recognition performance.
+</p>
 <p>
-  The definition of "neighboring" is what changes between the two settings:
+In our setting, each user contributes multiple distinct videos, and each video is represented by multiple temporal clips. The definition of neighboring datasets depends on which level of this hierarchy is chosen as the protected unit:
 </p>
 <ul>
-  <li><span class="v">Video-DP</span>: \(D\) and \(D'\) differ by <strong>one recording</strong>.</li>
-  <li><span class="u">User-DP</span>: \(D\) and \(D'\) differ by <strong>all recordings of one user</strong>. Whenever \(k&gt;1\), this is a strictly stronger guarantee.</li>
+<li><span class="v">Video-DP</span>: \(D\) and \(D'\) differ by one entire video, including all clips extracted from that video.</li>
+<li><span class="u">User-DP</span>: \(D\) and \(D'\) differ by all training videos contributed by one user, including all clips associated with those videos.</li>
 </ul>
 <p>
-  <strong>Closest related work.</strong> Luo et al. [3] aggregate multiple <em>clips</em> of the same video while protecting the whole video.
-  Clips are correlated views of a single recording. Our setting is harder: a user's videos are separate recordings that share only
-  the person's identity. Xu et al. [6] study user-level DP for image embeddings. We bring the standard user-level training
-  paradigm to multi-video contributors in video recognition and measure what it costs.
+<strong>Closest related work.</strong> Luo et al. [3] aggregate multiple <em>clips</em> of the same video while protecting the entire video. Clips are correlated views of a single recording, whereas videos contributed by the same user may contain different actions, scenes, and labels. User-level private learning therefore faces the additional challenge of combining potentially heterogeneous video observations into a single bounded contribution while retaining their statistical value. Xu et al. [6] study user-level DP for image embeddings. We extend the standard user-level training paradigm to video recognition and investigate how the choice of privacy unit affects recognition utility.
 </p>
 
 <!-- ============================================================ -->
 <h2 id="method">Approach</h2>
 <p>
-  We deliberately do <em>not</em> aim to maximize absolute recognition accuracy. Our goal is to isolate the effect of the
-  privacy unit. Video-level and user-level DP therefore share exactly the same representation, classifier, loss, optimizer,
-  sampling rate, number of steps and noise multiplier. The <strong>only</strong> difference is what counts as one protected contribution.
+  We adopt the standard DP-SGD framework to investigate how the privacy–accuracy tradeoff might differ under the video-level and user-level regimes. Also, we care about
+  how it scales with the amount of training data. In particular, we study the effects of the privacy budget \(\varepsilon\), the number 
+  of videos per user \(k\), and the number of training users \(U\). For fair comparisons, we run both private methods with the same video
+  representations, classifier, loss, and optimizer. For each individual run, we also control the sampling rate, number of training steps, and noise multiplier. </
+</p>
+<p>
+  Our pipeline consists of a frozen pretrained video encoder and a linear classifier. The video encoder will serve as a fixed feature extractor. 
+  allowing us to perform private training without updating the parameters of the large pretrained model.
+  This is a standard methodology in many privacy-related tasks, as it reduces the dimensionality of private optimization
+  and the impact of DP noise. For each video, we extract features from \(m\) temporal clips, average them into a single video representation, and apply PCA and L2 normalization.  
+  Both privacy settings use this shared pipeline, and only differ in how gradients are sampled, aggregated, and clipped.
 </p>
 <figure>
   <img src="figures/pipeline.svg" alt="Pipeline: frozen VideoMAE, mean pooling, PCA to 128 dimensions, linear head; Video-DP clips each video gradient while User-DP averages a user's gradients and clips once">
@@ -189,11 +205,12 @@
   The noise multiplier \(\sigma\) is calibrated to the target \((\varepsilon,\delta)\) with a Rényi-DP (RDP) accountant, using \(\delta = 10^{-5}\).
 </p>
 <div class="callout">
-  <strong>Why the curves separate.</strong> At \(k=4\), Video-DP samples about 32 recordings per step and clips each one.
-  User-DP samples about 8 users per step, which is also about 32 recordings, but clips each user's averaged gradient once.
-  Both add noise of the same scale to the gradient sum and then divide by their expected number of units (32 vs. 8). As a result,
-  the per-coordinate noise on the averaged update is <strong>4× larger</strong> for User-DP. An extra video gives Video-DP another
-  independently sampled unit, while it only gives User-DP a better estimate of the same user's update.
+  <strong>Remark.</strong> For a given \(k\), Video-DP samples an expected \(8k\) videos per step and clips each 
+  video gradient separately. User-DP samples an expected 8 users, each contributing \(k\) videos, and clips each user's averaged 
+  gradient once. Both methods therefore process the same expected number of videos and add Gaussian noise of the same scale to the gradient 
+  sum, but normalize by different numbers of protected units (\(8k\) vs. \(8\)). As a result, the per-coordinate noise standard deviation
+  in the averaged update is <strong>\(k\) times larger</strong> for User-DP. Increasing \(k\) reduces the noise scale in Video-DP, whereas
+  in User-DP it leaves the noise scale unchanged but may improve the estimation of each user's gradient.
 </div>
 
 <!-- ============================================================ -->
